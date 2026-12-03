@@ -56,6 +56,9 @@ let availableFields = {};
 // Field keys listed in the field selection; checkboxes refer to them by index
 let selectableFields = [];
 let currentPage = 1;
+let teacherLocale = false;
+// [button, badge, message, vars] keys of the config error on screen, drawn again when the language changes
+let configError = null;
 
 // Submission state of this user, kept per survey with Edrys.setItem
 let surveyKey = "";       // identifies the configured survey (hash of its JSON)
@@ -215,6 +218,9 @@ function applySurveyTheme() {
 function renderSurvey(surveyJson) {
     const survey = new Survey.Model(surveyJson);
     currentSurvey = survey;
+    // a locale set in the survey JSON is the teacher's choice
+    teacherLocale = Boolean(surveyJson.locale);
+    if (!teacherLocale) survey.locale = surveyLocale();
 
     applySurveyTheme();
     survey.render(surveyContainer);
@@ -229,15 +235,15 @@ function renderSurvey(surveyJson) {
 
 // The intro card: the survey's title, description and size
 function showIntro(survey) {
-    surveyTitle.textContent = survey.title || "Survey";
+    surveyTitle.textContent = survey.title || t("survey");
 
     surveyDescription.textContent = survey.description || "";
     surveyDescription.hidden = !survey.description;
 
     const questions = survey.getAllQuestions(true).length;
     const pages = survey.visiblePages.length;
-    let size = questions === 1 ? "1 question" : `${questions} questions`;
-    if (pages > 1) size += ` on ${pages} pages`;
+    let size = questions === 1 ? t("oneQuestion") : t("questions", { n: questions });
+    if (pages > 1) size = t("onPages", { size, pages });
     surveySize.textContent = size;
     surveySize.hidden = questions === 0;
 }
@@ -317,29 +323,30 @@ function updateStartScreen() {
 
     const done = submitted && !allowRetake;
     startSurveyBtn.disabled = Boolean(pending) || done;
-    setButtonText(startSurveyBtn, done ? "Submitted ✓" : "Start Survey");
+    setButtonText(startSurveyBtn, done ? t("submittedButton") : t("start"));
     retryBtn.hidden = !(pending && sendFailed);
 
     if (pending && sendFailed) {
-        setBadge("off", "not received");
-        setStartMessage("The station did not receive your answer.", true);
+        setBadge("off", t("notReceived"));
+        setStartMessage(t("notReceivedMessage"), true);
     } else if (pending) {
-        setBadge("wait", "sending…");
-        setStartMessage("Sending your answer to the station…");
+        setBadge("wait", t("sending"));
+        setStartMessage(t("sendingMessage"));
     } else if (submitted) {
-        setBadge("on", "submitted");
-        setStartMessage(allowRetake ? "Submitted ✓" : "");
+        setBadge("on", t("submitted"));
+        setStartMessage(allowRetake ? t("submittedButton") : "");
     } else {
-        setBadge("wait", "not submitted");
+        setBadge("wait", t("notSubmitted"));
         setStartMessage("");
     }
 }
 
 // The survey can't be shown: say why and what to change
-function showConfigError(button, badgeText, message) {
-    setButtonText(startSurveyBtn, button);
-    setBadge("off", badgeText);
-    setStartMessage(message, true);
+function showConfigError(button, badgeText, message, vars) {
+    configError = [button, badgeText, message, vars];
+    setButtonText(startSurveyBtn, t(button));
+    setBadge("off", t(badgeText));
+    setStartMessage(t(message, vars), true);
 }
 
 function analyzeResults(results) {
@@ -483,7 +490,7 @@ function createBarChart(ctx, labels, data, color) {
         data: {
             labels: labels,
             datasets: [{
-                label: 'Responses',
+                label: t('responses'),
                 data: data,
                 backgroundColor: color
             }]
@@ -522,10 +529,10 @@ function viewBar(backAction, backLabel, title, actions = "") {
 }
 
 function showFieldSelectionInterface() {
-    const bar = viewBar("show-results", "Back to Results", "Select Fields for Chart Generation");
+    const bar = viewBar("show-results", t("backToResults"), t("selectFieldsTitle"));
 
     if (!currentResults || currentResults.length === 0) {
-        fieldSelectionContainer.innerHTML = bar + '<p class="empty">No data available for analysis.</p>';
+        fieldSelectionContainer.innerHTML = bar + `<p class="empty">${t("noData")}</p>`;
         show("fields");
         return;
     }
@@ -535,18 +542,18 @@ function showFieldSelectionInterface() {
     selectableFields = Object.keys(availableFields).filter(key => availableFields[key].values.length > 0);
 
     if (selectableFields.length === 0) {
-        fieldSelectionContainer.innerHTML = bar + '<p class="empty">No chartable fields found in survey results.</p>';
+        fieldSelectionContainer.innerHTML = bar + `<p class="empty">${t("noChartable")}</p>`;
         show("fields");
         return;
     }
 
     let html = bar;
     html += `
-        <p class="muted">Choose which survey fields you want to visualize. The chart type follows the question type.</p>
+        <p class="muted">${t("chooseFields")}</p>
 
         <div class="selection-actions">
-            <button data-action="select-all">Select All</button>
-            <button data-action="select-none">Select None</button>
+            <button data-action="select-all">${t("selectAll")}</button>
+            <button data-action="select-none">${t("selectNone")}</button>
         </div>
 
         <div class="field-list">
@@ -560,20 +567,20 @@ function showFieldSelectionInterface() {
         switch(field.type) {
             case 'categorical':
                 const uniqueValues = Object.keys(field.counts).length;
-                typeDescription = `Categorical (${uniqueValues} unique values)`;
+                typeDescription = t('categorical', { n: uniqueValues });
                 break;
             case 'numerical':
                 const min = Math.min(...field.values);
                 const max = Math.max(...field.values);
-                typeDescription = `Numerical (${min} - ${max})`;
+                typeDescription = t('numerical', { min, max });
                 break;
             case 'multiple':
                 const totalOptions = Object.keys(field.counts).length;
-                typeDescription = `Multiple Choice (${totalOptions} options)`;
+                typeDescription = t('multiple', { n: totalOptions });
                 break;
             case 'rating':
                 const scale = ratingScale(fieldKey);
-                typeDescription = scale.length > 0 ? `Rating (${scale[0]} - ${scale[scale.length - 1]})` : 'Rating';
+                typeDescription = scale.length > 0 ? t('ratingRange', { min: scale[0], max: scale[scale.length - 1] }) : t('rating');
                 break;
         }
 
@@ -581,7 +588,7 @@ function showFieldSelectionInterface() {
             <div class="field-item">
                 <input type="checkbox" id="field-${index}" value="${index}" checked>
                 <label for="field-${index}">${escapeHtml(fieldTitle(fieldKey))}</label>
-                <div class="field-info">${escapeHtml(typeDescription)} • ${responseCount} responses</div>
+                <div class="field-info">${escapeHtml(typeDescription)} • ${t('responseCount', { n: responseCount })}</div>
             </div>
         `;
     });
@@ -590,7 +597,7 @@ function showFieldSelectionInterface() {
         </div>
         <p class="selection-error" role="alert"></p>
         <button data-action="generate-selected">
-            <span class="oi" data-glyph="bar-chart" aria-hidden="true"></span>Generate Charts for Selected Fields
+            <span class="oi" data-glyph="bar-chart" aria-hidden="true"></span>${t("generateSelected")}
         </button>
     `;
 
@@ -614,7 +621,7 @@ function generateSelectedCharts() {
     });
 
     if (selectedFields.length === 0) {
-        fieldSelectionContainer.querySelector(".selection-error").textContent = "Select at least one field to generate charts.";
+        fieldSelectionContainer.querySelector(".selection-error").textContent = t("selectAtLeastOne");
         return;
     }
 
@@ -628,8 +635,8 @@ function generateChartsForFields(selectedFields) {
     activeCharts.forEach(chart => chart.destroy());
     activeCharts = [];
 
-    let html = viewBar("show-field-selection", "Back to Field Selection", "Survey Results Charts");
-    html += `<p class="muted">Generated from ${currentResults.length} responses • ${selectedFields.length} fields selected</p>`;
+    let html = viewBar("show-field-selection", t("backToFields"), t("chartsTitle"));
+    html += `<p class="muted">${t("generatedFrom", { responses: currentResults.length, fields: selectedFields.length })}</p>`;
 
     selectedFields.forEach((fieldKey, index) => {
         html += `
@@ -662,16 +669,16 @@ function displayResultsPage(page = 1) {
 
     // Generate Charts only if there are results
     const chartsButton = totalResults > 0
-        ? '<button data-action="field-selection"><span class="oi" data-glyph="bar-chart" aria-hidden="true"></span>Generate Charts</button>'
+        ? `<button data-action="field-selection"><span class="oi" data-glyph="bar-chart" aria-hidden="true"></span>${t("generateCharts")}</button>`
         : "";
-    let html = viewBar("show-start", "Back", "Survey Results", chartsButton);
-    html += `<p class="muted">Classroom: <code>${escapeHtml(Edrys.class_id)}</code></p>`;
+    let html = viewBar("show-start", t("back"), t("resultsTitle"), chartsButton);
+    html += `<p class="muted">${t("classroom")} <code>${escapeHtml(Edrys.class_id)}</code></p>`;
 
     if (totalResults === 0) {
-        html += '<p class="empty">No results for this survey yet.</p>';
+        html += `<p class="empty">${t("noResults")}</p>`;
     } else {
         // Pagination info
-        html += `<p class="muted pagination-info">Showing ${startIndex + 1}-${endIndex} of ${totalResults} results (Page ${page} of ${totalPages})</p>`;
+        html += `<p class="muted pagination-info">${t("showing", { from: startIndex + 1, to: endIndex, total: totalResults, page, pages: totalPages })}</p>`;
 
         // Results list
         html += '<div class="results-list">';
@@ -679,11 +686,11 @@ function displayResultsPage(page = 1) {
             const globalIndex = startIndex + index + 1;
             html += `
                 <div class="result-item">
-                    <h3>Response ${globalIndex}</h3>
-                    <p><strong>Timestamp:</strong> ${escapeHtml(new Date(result.timestamp).toLocaleString())}</p>
-                    <p><strong>From:</strong> ${escapeHtml(senderLabel(result))}</p>
+                    <h3>${t("response", { n: globalIndex })}</h3>
+                    <p><strong>${t("timestamp")}</strong> ${escapeHtml(new Date(result.timestamp).toLocaleString())}</p>
+                    <p><strong>${t("from")}</strong> ${escapeHtml(senderLabel(result))}</p>
                     <details>
-                        <summary>View Result Data</summary>
+                        <summary>${t("viewData")}</summary>
                         <pre>${escapeHtml(JSON.stringify(result.data, null, 2))}</pre>
                     </details>
                 </div>
@@ -693,11 +700,11 @@ function displayResultsPage(page = 1) {
 
         // Pagination controls
         if (totalPages > 1) {
-            html += '<nav class="pagination-controls" aria-label="Result pages">';
+            html += `<nav class="pagination-controls" aria-label="${t("resultPages")}">`;
 
             // Previous button
             if (page > 1) {
-                html += `<button data-action="page" data-page="${page - 1}"><span class="oi" data-glyph="chevron-left" aria-hidden="true"></span>Previous</button>`;
+                html += `<button data-action="page" data-page="${page - 1}"><span class="oi" data-glyph="chevron-left" aria-hidden="true"></span>${t("previous")}</button>`;
             }
 
             // Page numbers
@@ -711,7 +718,7 @@ function displayResultsPage(page = 1) {
 
             // Next button
             if (page < totalPages) {
-                html += `<button data-action="page" data-page="${page + 1}">Next<span class="oi" data-glyph="chevron-right" aria-hidden="true"></span></button>`;
+                html += `<button data-action="page" data-page="${page + 1}">${t("next")}<span class="oi" data-glyph="chevron-right" aria-hidden="true"></span></button>`;
             }
 
             html += '</nav>';
@@ -724,7 +731,7 @@ function displayResultsPage(page = 1) {
 
 // Who sent a result; results stored before `sender` was kept show "unknown"
 function senderLabel(result) {
-    if (!result.sender) return "unknown";
+    if (!result.sender) return t("unknown");
     return result.senderRole ? `${result.sender} (${result.senderRole})` : result.sender;
 }
 
@@ -752,8 +759,8 @@ async function loadAndDisplayResults() {
 
     } catch (error) {
         console.error("Error loading results:", error);
-        resultsContainer.innerHTML = viewBar("show-start", "Back", "Survey Results") +
-            `<p class="empty">Error loading results: ${escapeHtml(error.message)}</p>`;
+        resultsContainer.innerHTML = viewBar("show-start", t("back"), t("resultsTitle")) +
+            `<p class="empty">${t("loadError", { error: escapeHtml(error.message) })}</p>`;
         show("results");
     }
 }
@@ -789,6 +796,29 @@ darkMode.addEventListener('change', applyTheme);
 // onTheme is missing in edrys.js before the themes came
 Edrys.onTheme?.(applyTheme);
 
+// Texts set from JavaScript are drawn again; the open view keeps its place
+Edrys.onLanguage?.(() => {
+    translatePage();
+    if (currentSurvey) {
+        if (!teacherLocale) currentSurvey.locale = surveyLocale();
+        showIntro(currentSurvey);
+    }
+    if (configError) showConfigError(...configError);
+    else updateStartScreen();
+
+    if (!resultsContainer.hidden) {
+        displayResultsPage(currentPage);
+    } else if (!fieldSelectionContainer.hidden) {
+        const checked = [...fieldSelectionContainer.querySelectorAll('input[type="checkbox"]')].map(box => box.checked);
+        showFieldSelectionInterface();
+        fieldSelectionContainer.querySelectorAll('input[type="checkbox"]').forEach((box, i) => {
+            if (i < checked.length) box.checked = checked[i];
+        });
+    } else if (!chartsContainer.hidden && chartFields) {
+        generateChartsForFields(chartFields);
+    }
+});
+
 // Buttons rendered into the result, field selection and chart views
 const actions = {
     "show-start": () => show("start"),
@@ -821,14 +851,12 @@ Edrys.onReady(() => {
         surveyConfig = readSurveyConfig();
     } catch (error) {
         console.error("Error parsing survey configuration:", error);
-        showConfigError("Survey Configuration Error", "configuration error",
-            `The "survey" station setting is not valid JSON: ${error.message}`);
+        showConfigError("configError", "configErrorBadge", "invalidJson", { error: error.message });
         return;
     }
 
     if (!surveyConfig) {
-        showConfigError("No Survey Configuration", "not configured",
-            'Add a SurveyJS JSON as "survey" in the module\'s station settings.');
+        showConfigError("noConfig", "notConfigured", "noConfigMessage");
         return;
     }
 
@@ -837,8 +865,7 @@ Edrys.onReady(() => {
         renderSurvey(surveyConfig);
     } catch (error) {
         console.error("Error rendering survey:", error);
-        showConfigError("Survey Configuration Error", "configuration error",
-            `The survey could not be shown: ${error.message}`);
+        showConfigError("configError", "configErrorBadge", "renderError", { error: error.message });
         return;
     }
 

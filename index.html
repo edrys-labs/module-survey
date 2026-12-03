@@ -9,6 +9,10 @@
       name="description"
       content="A SurveyJS survey for station rooms: everyone in the room can answer, the station stores the answers and charts them. <a href='https://github.com/edrys-labs/module-survey' target='_blank'>GitHub</a>"
     />
+    <meta name="description" lang="de" content="Eine SurveyJS-Umfrage für Stationsräume: Alle im Raum können antworten, die Station speichert die Antworten und stellt sie als Diagramme dar. <a href='https://github.com/edrys-labs/module-survey' target='_blank'>GitHub</a>" />
+    <meta name="description" lang="uk" content="Опитування SurveyJS для кімнат станцій: відповісти може кожен у кімнаті, станція зберігає відповіді й показує їх на діаграмах. <a href='https://github.com/edrys-labs/module-survey' target='_blank'>GitHub</a>" />
+    <meta name="description" lang="ar" content="استبيان SurveyJS لغرف المحطات: يمكن لكل من في الغرفة الإجابة، وتحفظ المحطة الإجابات وتعرضها في مخططات. <a href='https://github.com/edrys-labs/module-survey' target='_blank'>GitHub</a>" />
+    <meta name="description" lang="es" content="Una encuesta SurveyJS para salas de estación: todos en la sala pueden responder, la estación guarda las respuestas y las muestra en gráficos. <a href='https://github.com/edrys-labs/module-survey' target='_blank'>GitHub</a>" />
     <meta name="show-in" content="station" />
     <meta name="icon" content="mdi-clipboard-text-outline" />
     <meta
@@ -17,11 +21,25 @@
         'stationConfig': {
           'survey': {
             'type': 'code-area',
-            'hint': 'Your survey as SurveyJS JSON (see surveyjs.io/create-free-survey)'
+            'label': { 'en': 'Survey', 'de': 'Umfrage', 'uk': 'Опитування', 'ar': 'الاستبيان', 'es': 'Encuesta' },
+            'hint': {
+              'en': 'Your survey as SurveyJS JSON (see surveyjs.io/create-free-survey)',
+              'de': 'Deine Umfrage als SurveyJS-JSON (siehe surveyjs.io/create-free-survey)',
+              'uk': 'Ваше опитування у форматі SurveyJS JSON (див. surveyjs.io/create-free-survey)',
+              'ar': 'استبيانك بصيغة SurveyJS JSON (انظر surveyjs.io/create-free-survey)',
+              'es': 'Tu encuesta como JSON de SurveyJS (ver surveyjs.io/create-free-survey)'
+            }
           },
           'allowRetake': {
             'type': 'boolean',
-            'hint': 'Let a user take the survey again after submitting (Off: one answer per user)'
+            'label': { 'en': 'Allow retake', 'de': 'Wiederholen erlauben', 'uk': 'Дозволити повторне проходження', 'ar': 'السماح بإعادة الإجابة', 'es': 'Permitir repetir' },
+            'hint': {
+              'en': 'Let a user take the survey again after submitting (Off: one answer per user)',
+              'de': 'Nach dem Abschicken darf man die Umfrage noch einmal ausfüllen (Aus: eine Antwort pro Person)',
+              'uk': 'Дозволити пройти опитування ще раз після надсилання (Вимк.: одна відповідь на користувача)',
+              'ar': 'السماح للمستخدم بإعادة الاستبيان بعد الإرسال (إيقاف: إجابة واحدة لكل مستخدم)',
+              'es': 'Permite volver a responder la encuesta tras enviarla (Desactivado: una respuesta por usuario)'
+            }
           }
         }
       }"
@@ -76,6 +94,27 @@
       integrity="sha384-kwqv7GEDdvVlrCxfT6wMM24uD7rrzWSD26RlfUOgeiPDQuBcZXt67a22RJef5Dpr"
       crossorigin="anonymous"
     ></script>
+    <!-- SurveyJS's own texts (buttons, errors) in the classroom's languages -->
+    <script
+      src="https://unpkg.com/survey-core@2.5.44/i18n/german.min.js"
+      integrity="sha384-/71aj4ZZYSO7n2Rx6yxKt4bq4AqxCRD2aQNoSpOlsqveDJ6Pl7xKDeO4PtCqcbhd"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://unpkg.com/survey-core@2.5.44/i18n/ukrainian.min.js"
+      integrity="sha384-R8hQ3/QWtNJM2quW+9sjegZzBe9WOGU2B4IPGSr0/AliuDIAMKvEKr1kZq7XJA0Y"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://unpkg.com/survey-core@2.5.44/i18n/arabic.min.js"
+      integrity="sha384-1HA4o5QQ1heVuIdEqXj/KRQuxby7wldM1KFm+7xwGHE6ZhoAzST/oecK5MOGpGni"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://unpkg.com/survey-core@2.5.44/i18n/spanish.min.js"
+      integrity="sha384-AKRzQL+tEJGxeG9MWj9+Sum5JinQgWiR+Y19pUAF9OCPTaKvfwLhPKytx8zSgtTQ"
+      crossorigin="anonymous"
+    ></script>
 
     <!-- Chart.js for creating charts -->
     <script
@@ -88,10 +127,10 @@
   </head>
   <body>
     <header class="edrys-toolbar">
-      <span id="badge" class="edrys-pill" role="status">loading…</span>
+      <span id="badge" class="edrys-pill" role="status" data-i18n="loading">loading…</span>
       <span class="edrys-spacer"></span>
       <button id="loadResultsBtn" hidden>
-        <span class="oi" data-glyph="list-rich" aria-hidden="true"></span>Results
+        <span class="oi" data-glyph="list-rich" aria-hidden="true"></span><span data-i18n="results">Results</span>
       </button>
     </header>
 
@@ -105,10 +144,10 @@
           <p id="startMessage" class="message" role="status"></p>
           <div class="intro-actions">
             <button id="startSurveyBtn" class="primary" disabled>
-              <span class="oi" data-glyph="pencil" aria-hidden="true"></span><span class="text">Loading…</span>
+              <span class="oi" data-glyph="pencil" aria-hidden="true"></span><span class="text" data-i18n="loadingButton">Loading…</span>
             </button>
             <button id="retryBtn" hidden>
-              <span class="oi" data-glyph="reload" aria-hidden="true"></span>Retry
+              <span class="oi" data-glyph="reload" aria-hidden="true"></span><span data-i18n="retry">Retry</span>
             </button>
           </div>
         </div>
@@ -119,6 +158,7 @@
       <section id="chartsContainer" hidden></section>
     </main>
 
+    <script src="./i18n.js"></script>
     <script src="./app.js"></script>
   </body>
 </html>
